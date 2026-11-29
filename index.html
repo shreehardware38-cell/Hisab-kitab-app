@@ -1,0 +1,179 @@
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#166534">
+<title>Hisab Kitab</title>
+<style>
+:root{--green:#166534;--green2:#15803d;--bg:#f4f7f4;--card:#fff;--muted:#68756c;--line:#e3e9e3;--red:#b45309;--blue:#245bb5}*{box-sizing:border-box}body{margin:0;background:var(--bg);color:#18221b;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif}button,input,select,textarea{font:inherit}button{border:0;cursor:pointer}.app{max-width:760px;margin:auto;min-height:100vh;padding:0 14px 96px}.top{padding:22px 4px 14px;display:flex;align-items:center;justify-content:space-between}.ownername{font-size:14px;font-weight:750;color:#526057;margin-bottom:2px}.brand{font-size:24px;font-weight:800;color:var(--green);letter-spacing:-.5px}.sub{font-size:12px;color:var(--muted)}.topbtn{background:#e6f2e8;color:var(--green);border-radius:12px;padding:10px 12px;font-weight:700}.summary{display:grid;grid-template-columns:1fr 1fr;gap:10px}.tile{background:var(--card);border:1px solid var(--line);padding:15px;border-radius:17px}.tile small{color:var(--muted);display:block;font-size:12px}.tile strong{display:block;font-size:22px;margin-top:5px}.tile.green strong{color:var(--green)}.tile.orange strong{color:#b45309}.tabs{display:flex;gap:8px;overflow:auto;padding:16px 0 12px;position:sticky;top:0;background:var(--bg);z-index:3}.tab{white-space:nowrap;background:#e7ece7;color:#47534a;padding:11px 14px;border-radius:13px;font-weight:700}.tab.active{background:var(--green);color:#fff}.sectionhead{display:flex;align-items:center;justify-content:space-between;margin:10px 2px 12px}.sectionhead h2{font-size:19px;margin:0}.add{background:var(--green2);color:white;border-radius:12px;padding:11px 14px;font-weight:750}.search{width:100%;padding:12px;border:1px solid var(--line);border-radius:12px;background:#fff;margin-bottom:12px}.list{display:grid;gap:10px}.entry{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:15px}.entrytop{display:flex;justify-content:space-between;gap:8px;align-items:flex-start}.entryname{font-weight:800;font-size:16px}.balance{font-size:19px;font-weight:800;color:#b45309}.balance.positive{color:var(--green)}.meta{color:var(--muted);font-size:12px;margin-top:4px}.row{display:flex;gap:8px;margin-top:12px;flex-wrap:wrap}.smallbtn{padding:9px 12px;border-radius:10px;background:#edf4ee;color:var(--green);font-weight:700}.smallbtn.gray{background:#f0f2f0;color:#4b554d}.smallbtn.red{background:#fff1e5;color:#a45108}.empty{text-align:center;padding:35px 15px;color:var(--muted);background:white;border:1px dashed #cbd6cc;border-radius:16px}.modalwrap{position:fixed;inset:0;background:#0007;display:none;align-items:flex-end;justify-content:center;z-index:20}.modalwrap.show{display:flex}.modal{background:white;width:min(100%,680px);max-height:92vh;overflow:auto;border-radius:22px 22px 0 0;padding:18px 18px 26px}.modal h3{margin:4px 0 15px}.field{margin:11px 0}.field label{display:block;font-size:13px;color:#526057;margin-bottom:6px;font-weight:700}.field input,.field textarea,.field select{width:100%;padding:12px;border:1px solid #dce4dd;border-radius:11px;background:white}.field textarea{min-height:70px;resize:vertical}.two{display:grid;grid-template-columns:1fr 1fr;gap:10px}.submit{width:100%;padding:14px;background:var(--green);color:white;border-radius:12px;font-weight:800;margin-top:8px}.detailline{display:flex;justify-content:space-between;padding:9px 0;border-bottom:1px solid var(--line);gap:10px}.detailhist{margin-top:12px}.hist{border-left:2px solid #d8e5da;padding:4px 0 10px 12px;margin-left:5px}.hist .date{font-size:12px;color:var(--muted)}.hist strong{display:block}.bottomnav{position:fixed;bottom:0;left:0;right:0;background:#fff;border-top:1px solid var(--line);padding:10px max(14px,env(safe-area-inset-right)) calc(10px + env(safe-area-inset-bottom));display:flex;justify-content:center;z-index:5}.bottomnav .wrap{width:min(760px,100%);display:flex;gap:8px}.bottomnav button{flex:1;background:#f0f5f0;color:var(--green);border-radius:12px;padding:11px;font-size:13px;font-weight:700}.toast{position:fixed;bottom:85px;left:50%;transform:translateX(-50%);background:#18251b;color:#fff;padding:12px 16px;border-radius:12px;display:none;z-index:30;max-width:90%;text-align:center}.toast.show{display:block}.reportcontrols{display:grid;grid-template-columns:1fr 1fr;gap:8px}.fineprint{font-size:12px;color:var(--muted);padding:12px 3px}.filelabel{display:block;text-align:center;padding:12px;border:1px dashed #b8c8bb;border-radius:12px;color:var(--green);font-weight:700}
+@media(min-width:650px){.modalwrap{align-items:center}.modal{border-radius:22px}.app{padding-bottom:100px}}
+
+.authscreen{min-height:100vh;display:flex;align-items:center;justify-content:center;padding:22px}
+.authcard{width:min(100%,430px);background:#fff;border:1px solid var(--line);border-radius:26px;padding:26px 22px;box-shadow:0 12px 35px #163b1d12;text-align:center}
+.authlogo{width:72px;height:72px;border-radius:22px;background:#e6f2e8;color:var(--green);display:grid;place-items:center;font-size:34px;margin:0 auto 14px}
+.authcard h1{margin:0;color:var(--green);font-size:27px}.authcard p{color:var(--muted);font-size:13px;line-height:1.55}
+.authcard .search{margin:7px 0}.authswitch{background:none;color:var(--green);font-weight:750;padding:13px}
+.authnote{font-size:11px;color:var(--muted);line-height:1.5;margin-top:14px}
+</head><body>
+<div class="app" id="app">
+<header class="top"><div><div class="ownername" id="ownerNameDisplay"></div><div class="brand">₹ Hisab Kitab</div><div class="sub">आपका हिसाब, सुरक्षित आपके पास</div></div><button class="topbtn" onclick="openSettings()">⚙️</button></header>
+<div class="summary" id="summary"></div>
+<nav class="tabs"><button class="tab active" data-tab="personal">👤 Personal</button><button class="tab" data-tab="supplier">🏭 व्यापारी</button><button class="tab" data-tab="shop">🏪 दुकान</button></nav>
+<div class="sectionhead"><h2 id="sectionTitle">Personal लेन-देन</h2><button class="add" id="addBtn">+ नया हिसाब</button></div>
+<input class="search" id="search" placeholder="नाम से खोजें…" oninput="renderList()">
+<div class="list" id="list"></div>
+<div class="fineprint">इस शुरुआती संस्करण में डेटा इसी डिवाइस और User ID पर सेव होता है। Cloud Live Sync अगला चरण है।</div>
+</div>
+<div class="bottomnav"><div class="wrap"><button onclick="openReports()">📄 रिपोर्ट / PDF</button><button onclick="backupData()">⬇ Backup</button><button onclick="restorePicker()">⬆ Restore</button></div></div>
+<div class="modalwrap" id="modalwrap" onclick="if(event.target===this)closeModal()"><div class="modal" id="modal"></div></div><div class="toast" id="toast"></div>
+<script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-firestore-compat.js"></script>
+<script>
+const firebaseConfig = {
+  apiKey: "AIzaSyBnq9skYlwnYJNJVk4nd5gBi8GY7P0bcu0",
+  authDomain: "hisab-kitab-cc343.firebaseapp.com",
+  projectId: "hisab-kitab-cc343",
+  storageBucket: "hisab-kitab-cc343.firebasestorage.app",
+  messagingSenderId: "584101248058",
+  appId: "1:584101248058:web:91d71ec4504e881c400903"
+};
+firebase.initializeApp(firebaseConfig);
+const auth = firebase.auth();
+const cloudDB = firebase.firestore();
+const DB_PREFIX='hisabKitab_v1_';
+let userId=null;
+let ownerName='';
+let data={personal:[],supplier:[],shop:[]};
+let tab='personal';
+let pendingPhoto='';
+let accounts={};
+try{accounts=JSON.parse(localStorage.getItem('hk_accounts')||'{}')}catch(e){accounts={}}
+
+function boot(){showWelcome()}
+function showWelcome(){
+ document.getElementById('app').innerHTML=`<div class="authscreen"><div class="authcard">
+ <div class="authlogo">₹</div><h1>Hisab Kitab</h1><p>आपका हिसाब, आपकी सुरक्षा</p>
+ <h3 style="margin:22px 0 6px">आपका स्वागत है!</h3>
+ <p>Personal, व्यापारी और दुकान का हिसाब एक ही जगह रखें।</p>
+ <button class="submit" onclick="showLogin()">ऐप शुरू करें</button>
+ <div class="authnote">सुरक्षित लॉगिन • हिसाब प्रबंधन • रिपोर्ट</div>
+ </div></div>`;
+ document.querySelector('.bottomnav').style.display='none';
+}
+function showLogin(){
+ document.getElementById('app').innerHTML=`<div class="authscreen"><div class="authcard">
+ <div class="authlogo">₹</div><h1>Welcome Back</h1><p>अपनी Gmail ID और Password से लॉगिन करें</p>
+ <input id="loginemail" class="search" type="email" autocomplete="email" placeholder="Gmail ID">
+ <input id="loginpass" class="search" type="password" autocomplete="current-password" placeholder="Password">
+ <button class="submit" onclick="login()">Login करें</button>
+ <button class="authswitch" onclick="resetPassword()">Password भूल गए?</button>
+ <button class="authswitch" onclick="showRegister()">नया अकाउंट बनाएँ</button>
+ <div class="authnote">एक ही अकाउंट से कई मोबाइल पर लॉगिन कर सकते हैं। इंटरनेट न होने पर स्थानीय सेविंग उपलब्ध रहेगी; Sync इंटरनेट आने पर होगा।</div>
+ </div></div>`;
+}
+function showRegister(){
+ document.getElementById('app').innerHTML=`<div class="authscreen"><div class="authcard">
+ <div class="authlogo">₹</div><h1>नया अकाउंट</h1><p>पहली बार अपनी जानकारी दर्ज करें</p>
+ <input id="regname" class="search" type="text" maxlength="40" placeholder="आपका Nickname">
+ <input id="regemail" class="search" type="email" autocomplete="email" placeholder="Gmail ID">
+ <input id="regpass" class="search" type="password" autocomplete="new-password" placeholder="Password (कम से कम 6 अक्षर)">
+ <input id="regpass2" class="search" type="password" autocomplete="new-password" placeholder="Password दोबारा डालें">
+ <button class="submit" onclick="register()">Register करें</button>
+ <button class="authswitch" onclick="showLogin()">पहले से अकाउंट है? Login</button>
+ <div class="authnote">अकाउंट Firebase Authentication में बनेगा। अपना Password किसी के साथ साझा न करें।</div>
+ </div></div>`;
+}
+async function register(){
+ const nm=document.getElementById('regname').value.trim();
+ const email=document.getElementById('regemail').value.trim().toLowerCase();
+ const pw=document.getElementById('regpass').value;
+ const pw2=document.getElementById('regpass2').value;
+ if(!nm){alert('कृपया Nickname डालें');return}
+ if(!/^\\S+@\\S+\\.\\S+$/.test(email)){alert('सही Gmail ID डालें');return}
+ if(pw.length<6){alert('Password कम से कम 6 अक्षर का होना चाहिए');return}
+ if(pw!==pw2){alert('दोनों Password एक जैसे नहीं हैं');return}
+ try{
+  const cred=await auth.createUserWithEmailAndPassword(email,pw);
+  await cred.user.updateProfile({displayName:nm});
+  userId=cred.user.uid;ownerName=nm;
+  localStorage.setItem('hk_user',userId);localStorage.setItem('hk_owner_name',ownerName);
+  data={personal:[],supplier:[],shop:[]};
+  await cloudDB.collection('users').doc(userId).collection('app').doc('data').set({data,ownerName,updatedAt:firebase.firestore.FieldValue.serverTimestamp()});
+  enterApp();
+ }catch(e){alert(firebaseError(e))}
+}
+async function login(){
+ const email=document.getElementById('loginemail').value.trim().toLowerCase();
+ const pw=document.getElementById('loginpass').value;
+ if(!email||!pw){alert('Gmail ID और Password डालें');return}
+ try{
+  const cred=await auth.signInWithEmailAndPassword(email,pw);
+  userId=cred.user.uid;ownerName=cred.user.displayName||'';
+  localStorage.setItem('hk_user',userId);localStorage.setItem('hk_owner_name',ownerName);
+  await loadData();enterApp();
+ }catch(e){alert(firebaseError(e))}
+}
+async function resetPassword(){
+ const email=document.getElementById('loginemail')?.value.trim().toLowerCase();
+ if(!email){alert('पहले Gmail ID डालें');return}
+ try{await auth.sendPasswordResetEmail(email);alert('Password Reset Link आपके Gmail पर भेज दिया गया है। Inbox और Spam फ़ोल्डर देखें।')}
+ catch(e){alert(firebaseError(e))}
+}
+function firebaseError(e){
+ const m=e?.code||'';
+ if(m==='auth/email-already-in-use')return 'यह Gmail पहले से रजिस्टर है। Login करें।';
+ if(m==='auth/invalid-email')return 'Gmail ID सही नहीं है।';
+ if(m==='auth/weak-password')return 'Password कमजोर है। कम से कम 6 अक्षर रखें।';
+ if(m==='auth/user-not-found'||m==='auth/wrong-password'||m==='auth/invalid-credential')return 'Gmail ID या Password सही नहीं है।';
+ if(m==='auth/network-request-failed')return 'इंटरनेट कनेक्शन जाँचें और फिर कोशिश करें।';
+ return 'Firebase त्रुटि: '+(e?.message||'कृपया दोबारा कोशिश करें');
+}
+function enterApp(){document.getElementById('app').innerHTML=`<header class="top"><div><div class="ownername" id="ownerNameDisplay"></div><div class="brand">₹ Hisab Kitab</div><div class="sub">आपका हिसाब, सुरक्षित आपके पास</div></div><button class="topbtn" onclick="openSettings()">⚙️</button></header><div class="summary" id="summary"></div><nav class="tabs"><button class="tab active" data-tab="personal">👤 Personal</button><button class="tab" data-tab="supplier">🏭 व्यापारी</button><button class="tab" data-tab="shop">🏪 दुकान</button></nav><div class="sectionhead"><h2 id="sectionTitle">Personal लेन-देन</h2><button class="add" id="addBtn">+ नया हिसाब</button></div><input class="search" id="search" placeholder="नाम से खोजें…" oninput="renderList()"><div class="list" id="list"></div><div class="fineprint">Firebase Cloud Sync • इंटरनेट न होने पर स्थानीय सेविंग</div>`;
+ document.querySelector('.bottomnav').style.display='flex';render();
+}
+async function loadData(){
+ data={personal:[],supplier:[],shop:[]};
+ try{
+  const snap=await cloudDB.collection('users').doc(userId).collection('app').doc('data').get();
+  if(snap.exists){const v=snap.data();data=v.data||data;ownerName=v.ownerName||ownerName;}
+  localStorage.setItem(DB_PREFIX+userId,JSON.stringify(data));
+ }catch(e){
+  const raw=localStorage.getItem(DB_PREFIX+userId);
+  if(raw){try{data=JSON.parse(raw)}catch(_){data={personal:[],supplier:[],shop:[]}}}
+  alert('Cloud से डेटा नहीं मिला। स्थानीय कॉपी खोली गई। इंटरनेट/Firestore Rules जाँचें।');
+ }
+}
+async function save(){
+ localStorage.setItem(DB_PREFIX+userId,JSON.stringify(data));
+ render();
+ try{
+  await cloudDB.collection('users').doc(userId).collection('app').doc('data').set(
+   {data,ownerName,updatedAt:firebase.firestore.FieldValue.serverTimestamp()},
+   {merge:true}
+  );
+  toast('हिसाब सेव और Cloud Sync हो गया ✓');
+ }catch(e){toast('मोबाइल में सेव हुआ; Cloud Sync नहीं हुआ। इंटरनेट/Rules जाँचें।')}
+}
+const names={personal:'Personal लेन-देन',supplier:'व्यापारी का हिसाब',shop:'दुकान का लेन-देन'};
+function render(){document.getElementById('ownerNameDisplay').textContent=ownerName;document.querySelectorAll('.tab').forEach(b=>{b.classList.toggle('active',b.dataset.tab===tab);b.onclick=()=>{tab=b.dataset.tab;render()}});document.getElementById('sectionTitle').textContent=names[tab];document.getElementById('addBtn').textContent=tab==='supplier'?'+ नया बिल':tab==='shop'?'+ नई बिक्री':'+ नया हिसाब';document.getElementById('addBtn').onclick=()=>openAdd();renderSummary();renderList()}
+function totals(type){let all=data[type]||[];let total=all.reduce((s,x)=>s+(Number(x.amount)||0),0);let paid=all.reduce((s,x)=>s+(Number(x.initialPaid)||0)+(x.payments||[]).reduce((a,p)=>a+(Number(p.amount)||0),0),0);let due=type==='personal'?all.reduce((s,x)=>s+(x.direction==='owed'?Math.max(0,x.amount-paid):0)+(x.direction==='owes'?0:0),0):total-paid;let receivable=type==='personal'?all.reduce((s,x)=>s+(x.direction==='owes'?Math.max(0,x.amount-paid):0),0):type==='shop'?due:0;let payable=type==='personal'?all.reduce((s,x)=>s+(x.direction==='owed'?Math.max(0,x.amount-paid):0),0):type==='supplier'?due:0;return {total,paid,due,receivable,payable}}
+function renderSummary(){let t1=totals('personal'),t2=totals('supplier'),t3=totals('shop');let recv=t1.receivable+t3.receivable, pay=t1.payable+t2.payable;document.getElementById('summary').innerHTML=`<div class="tile green"><small>कुल लेना है</small><strong>₹${fmt(recv)}</strong></div><div class="tile orange"><small>कुल देना है</small><strong>₹${fmt(pay)}</strong></div>`}
+function renderList(){let q=(document.getElementById('search')?.value||'').toLowerCase();let list=(data[tab]||[]).filter(x=>(x.name||'').toLowerCase().includes(q)).sort((a,b)=>b.created-a.created);let root=document.getElementById('list');if(!list.length){root.innerHTML='<div class="empty">अभी कोई हिसाब नहीं।<br>ऊपर “नया हिसाब” दबाकर शुरुआत करें।</div>';return;}root.innerHTML=list.map(x=>{let paid=(+x.initialPaid||0)+(x.payments||[]).reduce((s,p)=>s+(+p.amount||0),0);let due=Math.max(0,(+x.amount||0)-paid);let balanceLabel=tab==='personal'?(x.direction==='owes'?'मुझे लेना है':'मुझे देना है'):tab==='supplier'?'बाकी देना है':'बाकी लेना है';return `<div class="entry"><div class="entrytop"><div><div class="entryname">${esc(x.name)}</div><div class="meta">${fmtDate(x.date)}${x.note?' · '+esc(x.note):''}</div>${x.billbook?`<div class="meta">Bill Book: ${esc(x.billbook)}</div>`:''}${x.invoice?`<div class="meta">Invoice: ${esc(x.invoice)}</div>`:''}</div><div style="text-align:right"><div class="balance ${due===0?'positive':''}">₹${fmt(due)}</div><div class="meta">${balanceLabel}</div></div></div><div class="row"><button class="smallbtn" onclick="payment('${x.id}')">+ जमा / पेमेंट</button><button class="smallbtn gray" onclick="detail('${x.id}')">हिस्ट्री</button>${x.photo?`<button class="smallbtn gray" onclick="viewPhoto('${x.id}')">🧾 बिल फोटो</button>`:''}</div></div>`}).join('')}
+function openAdd(){pendingPhoto='';let form=tab==='personal'?`<div class="field"><label>हिसाब किस प्रकार का?</label><select id="direction"><option value="owes">मुझे पैसे लेने हैं (मैंने दिए)</option><option value="owed">मुझे पैसे देने हैं (मैंने लिए)</option></select></div>`:'';let more=tab==='supplier'?`<div class="two"><div class="field"><label>Bill Book नंबर (Optional)</label><input id="billbook"></div><div class="field"><label>Invoice नंबर (Optional)</label><input id="invoice"></div></div>`:tab==='shop'?`<div class="two"><div class="field"><label>Bill Book नंबर (Optional)</label><input id="billbook"></div><div class="field"><label>Invoice नंबर (Optional)</label><input id="invoice"></div></div><label class="filelabel">📷 बिल फोटो चुनें<input type="file" accept="image/*" capture="environment" id="photoInput" style="display:none" onchange="photoSelected(this)"></label><div id="photoStatus" class="meta"></div>`:'';showModal(`<h3>${tab==='supplier'?'नया व्यापारी बिल':tab==='shop'?'नई दुकान बिक्री':'नया Personal हिसाब'}</h3>${form}<div class="field"><label>${tab==='supplier'?'कंपनी / व्यापारी का नाम':'व्यक्ति का नाम'}</label><input id="name" placeholder="नाम"></div><div class="two"><div class="field"><label>${tab==='supplier'?'माल का बिल':tab==='shop'?'सामान की रकम':'कुल रकम'} (₹)</label><input id="amount" type="number" min="0" placeholder="0"></div><div class="field"><label>एडवांस / शुरू में जमा (₹)</label><input id="initialPaid" type="number" min="0" placeholder="0"></div></div><div class="field"><label>तारीख</label><input id="date" type="date" value="${today()}"></div><div class="field"><label>नोट</label><textarea id="note" placeholder="जैसे: लाइट का सामान"></textarea></div>${more}<button class="submit" onclick="saveEntry()">हिसाब सेव करें</button>`)}
+function saveEntry(){let name=document.getElementById('name').value.trim(),amount=+document.getElementById('amount').value,initialPaid=+document.getElementById('initialPaid').value||0;if(!name||!amount||amount<=0){alert('नाम और सही रकम जरूरी है');return}if(initialPaid>amount){alert('एडवांस रकम बिल से ज्यादा नहीं हो सकती');return}let x={id:crypto.randomUUID(),name,amount,initialPaid,date:document.getElementById('date').value||today(),note:document.getElementById('note').value.trim(),created:Date.now(),payments:[],direction:tab==='personal'?document.getElementById('direction').value:'',billbook:document.getElementById('billbook')?.value.trim()||'',invoice:document.getElementById('invoice')?.value.trim()||'',photo:pendingPhoto};data[tab].push(x);closeModal();save()}
+function payment(id){let x=data[tab].find(x=>x.id===id);if(!x)return;let remaining=x.amount-(+x.initialPaid||0)-(x.payments||[]).reduce((s,p)=>s+(+p.amount||0),0);showModal(`<h3>${esc(x.name)} — जमा / पेमेंट</h3><div class="field"><label>बाकी रकम</label><input value="₹${fmt(remaining)}" disabled></div><div class="field"><label>जमा रकम (₹)</label><input id="payamt" type="number" min="1" max="${remaining}" placeholder="रकम"></div><div class="field"><label>जमा तारीख</label><input id="paydate" type="date" value="${today()}"></div><div class="field"><label>नोट (Optional)</label><input id="paynote" placeholder="कैश / ऑनलाइन / किसके द्वारा"></div><button class="submit" onclick="savePayment('${id}')">पेमेंट सेव करें</button>`)}
+function savePayment(id){let x=data[tab].find(x=>x.id===id),amt=+document.getElementById('payamt').value;if(!x||amt<=0){alert('सही जमा रकम डालें');return}let rem=x.amount-(+x.initialPaid||0)-(x.payments||[]).reduce((s,p)=>s+(+p.amount||0),0);if(amt>rem){alert('जमा रकम बाकी से अधिक है');return}x.payments.push({amount:amt,date:document.getElementById('paydate').value||today(),note:document.getElementById('paynote').value.trim()});closeModal();save()}
+function detail(id){let x=data[tab].find(x=>x.id===id);if(!x)return;let pay=x.payments||[],paid=(+x.initialPaid||0)+pay.reduce((s,p)=>s+(+p.amount||0),0),due=x.amount-paid;let lines=`<div class="detailline"><span>कुल रकम</span><b>₹${fmt(x.amount)}</b></div><div class="detailline"><span>शुरू में जमा</span><b>₹${fmt(x.initialPaid||0)}</b></div><div class="detailline"><span>कुल जमा</span><b>₹${fmt(paid)}</b></div><div class="detailline"><span>बाकी</span><b>₹${fmt(due)}</b></div>`;let history=`<div class="hist"><span class="date">${fmtDate(x.date)}</span><strong>${tab==='supplier'?'माल का बिल':tab==='shop'?'सामान लिया':'मूल लेन-देन'} · ₹${fmt(x.amount)}</strong>${x.note?esc(x.note):''}</div>${x.initialPaid?`<div class="hist"><span class="date">${fmtDate(x.date)}</span><strong>शुरू में जमा · ₹${fmt(x.initialPaid)}</strong></div>`:''}`+pay.map(p=>`<div class="hist"><span class="date">${fmtDate(p.date)}</span><strong>जमा / पेमेंट · ₹${fmt(p.amount)}</strong>${p.note?esc(p.note):''}</div>`).join('');showModal(`<h3>${esc(x.name)} — हिस्ट्री</h3>${lines}<div class="detailhist"><h4>लेन-देन</h4>${history}</div>${x.photo?`<button class="smallbtn" onclick="viewPhoto('${id}')">🧾 बिल फोटो देखें</button>`:''}<button class="smallbtn red" style="margin-top:14px" onclick="deleteEntry('${id}')">यह खाता हटाएँ</button>`)}
+function deleteEntry(id){if(!confirm('क्या यह पूरा रिकॉर्ड हटाना चाहते हैं?'))return;data[tab]=data[tab].filter(x=>x.id!==id);closeModal();save()}
+function photoSelected(input){let f=input.files?.[0];if(!f)return;if(f.size>3*1024*1024){alert('फोटो 3MB से छोटी रखें');input.value='';return}let reader=new FileReader();reader.onload=()=>{pendingPhoto=reader.result;document.getElementById('photoStatus').textContent='बिल फोटो जोड़ी गई ✓'};reader.readAsDataURL(f)}
+function viewPhoto(id){let x=data[tab].find(x=>x.id===id);if(!x?.photo)return;showModal(`<h3>${esc(x.name)} — बिल फोटो</h3><img src="${x.photo}" style="width:100%;border-radius:12px"><a download="bill-${esc(x.name)}.jpg" href="${x.photo}" class="filelabel" style="margin-top:12px">📥 बिल डाउनलोड करें</a>`)}
+function openReports(){showModal(`<h3>रिपोर्ट / PDF</h3><div class="field"><label>किस हिसाब की रिपोर्ट?</label><select id="reporttab"><option value="personal">Personal</option><option value="supplier">व्यापारी</option><option value="shop">दुकान</option></select></div><div class="reportcontrols"><div class="field"><label>शुरू तारीख</label><input type="date" id="from" value="${today().slice(0,8)}01"></div><div class="field"><label>अंत तारीख</label><input type="date" id="to" value="${today()}"></div></div><button class="submit" onclick="reportPrint()">PDF / Print रिपोर्ट</button><p class="fineprint">रिपोर्ट में चुनी तारीखों के रिकॉर्ड, रकम और पेमेंट हिस्ट्री आएगी। Print स्क्रीन पर Save as PDF चुनें।</p>`)}
+function reportPrint(){let t=document.getElementById('reporttab').value,from=document.getElementById('from').value,to=document.getElementById('to').value;let arr=data[t].filter(x=>x.date>=from&&x.date<=to);let rows=arr.map(x=>{let p=(x.payments||[]).reduce((s,v)=>s+v.amount,0)+(x.initialPaid||0);return `<tr><td>${fmtDate(x.date)}</td><td>${esc(x.name)}</td><td>${esc(x.note||'')}</td><td>${x.amount}</td><td>${p}</td><td>${x.amount-p}</td></tr>`}).join('');let html=`<html><head><title>Hisab Kitab Report</title><style>body{font-family:Arial;padding:20px}table{width:100%;border-collapse:collapse}td,th{border:1px solid #aaa;padding:8px;text-align:left}</style></head><body><h2>Hisab Kitab — ${names[t]}</h2><p>${from} से ${to}</p><table><thead><tr><th>तारीख</th><th>नाम</th><th>नोट</th><th>कुल</th><th>जमा</th><th>बाकी</th></tr></thead><tbody>${rows}</tbody></table><p>कुल रिकॉर्ड: ${arr.length}</p></body></html>`;let w=window.open('','_blank');w.document.write(html);w.document.close();w.focus();setTimeout(()=>w.print(),350);closeModal()}
+function backupData(){let payload={app:'Hisab Kitab',version:1,userId,data,exportedAt:new Date().toISOString()};let blob=new Blob([JSON.stringify(payload,null,2)],{type:'application/json'});let a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='hisab-kitab-backup-'+userId+'.json';a.click();URL.revokeObjectURL(a.href);toast('Backup डाउनलोड शुरू हुआ')}
+function restorePicker(){let inp=document.createElement('input');inp.type='file';inp.accept='.json,application/json';inp.onchange=()=>{let f=inp.files[0];if(!f)return;let r=new FileReader();r.onload=()=>{try{let p=JSON.parse(r.result);if(p.app!=='Hisab Kitab'||!p.data)throw Error();if(p.userId!==userId&&!confirm('यह Backup दूसरे User ID का है। फिर भी Restore करें?'))return;data=p.data;save();toast('Backup Restore हो गया')}catch(e){alert('Backup फाइल सही नहीं है')}};r.readAsText(f)};inp.click()}
+function openSettings(){showModal(`<h3>Settings</h3><div class="field"><label>आपका नाम</label><input id="ownerNameEdit" value="${esc(ownerName)}"></div><button class="smallbtn" onclick="saveOwnerName()">नाम सेव करें</button><div class="detailline"><span>Login Gmail</span><b>${esc(auth.currentUser?.email||'')}</b></div><p class="fineprint">आपका हिसाब Firebase खाते में सेव होता है। हर डिवाइस पर इसी Gmail से लॉगिन करें। बिल फोटो अभी केवल इसी डिवाइस की स्थानीय कॉपी में रहती है।</p><button class="smallbtn red" onclick="logoutLocal()">Logout</button>`)}
+async function saveOwnerName(){let nm=document.getElementById('ownerNameEdit').value.trim();if(!nm){alert('नाम खाली नहीं हो सकता');return;}ownerName=nm;localStorage.setItem('hk_owner_name',nm);try{await auth.currentUser.updateProfile({displayName:nm});await cloudDB.collection('users').doc(userId).collection('app').doc('data').set({ownerName:nm},{merge:true});}catch(e){alert('नाम स्थानीय रूप से बदला, Cloud पर अपडेट नहीं हुआ।')}closeModal();render();toast('नाम अपडेट हो गया ✓')}
+async function logoutLocal(){if(confirm('Logout करें? Cloud में सेव डेटा सुरक्षित रहेगा।')){try{await auth.signOut()}catch(e){}userId=null;ownerName='';showWelcome()}}
+function showModal(s){document.getElementById('modal').innerHTML=s;document.getElementById('modalwrap').classList.add('show')}function closeModal(){document.getElementById('modalwrap').classList.remove('show')}function toast(s){let e=document.getElementById('toast');e.textContent=s;e.classList.add('show');setTimeout(()=>e.classList.remove('show'),2300)}function today(){return new Date().toISOString().slice(0,10)}function fmt(n){return (Number(n)||0).toLocaleString('en-IN')}function fmtDate(s){if(!s)return '';let [y,m,d]=s.split('-');return `${d}/${m}/${y}`}function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+boot();
+</script></body></html>
