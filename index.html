@@ -25,21 +25,7 @@
 </div>
 <div class="bottomnav"><div class="wrap"><button onclick="openReports()">📄 रिपोर्ट / PDF</button><button onclick="backupData()">⬇ Backup</button><button onclick="restorePicker()">⬆ Restore</button></div></div>
 <div class="modalwrap" id="modalwrap" onclick="if(event.target===this)closeModal()"><div class="modal" id="modal"></div></div><div class="toast" id="toast"></div>
-<script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-app-compat.js"></script>
-<script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-auth-compat.js"></script>
-<script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-firestore-compat.js"></script>
 <script>
-const firebaseConfig = {
-  apiKey: "AIzaSyBnq9skYlwnYJNJVk4nd5gBi8GY7P0bcu0",
-  authDomain: "hisab-kitab-cc343.firebaseapp.com",
-  projectId: "hisab-kitab-cc343",
-  storageBucket: "hisab-kitab-cc343.firebasestorage.app",
-  messagingSenderId: "584101248058",
-  appId: "1:584101248058:web:91d71ec4504e881c400903"
-};
-firebase.initializeApp(firebaseConfig);
-const auth = firebase.auth();
-const cloudDB = firebase.firestore();
 const DB_PREFIX='hisabKitab_v1_';
 let userId=null;
 let ownerName='';
@@ -62,98 +48,52 @@ function showWelcome(){
 }
 function showLogin(){
  document.getElementById('app').innerHTML=`<div class="authscreen"><div class="authcard">
- <div class="authlogo">₹</div><h1>Welcome Back</h1><p>अपनी Gmail ID और Password से लॉगिन करें</p>
- <input id="loginemail" class="search" type="email" autocomplete="email" placeholder="Gmail ID">
- <input id="loginpass" class="search" type="password" autocomplete="current-password" placeholder="Password">
+ <div class="authlogo">₹</div><h1>Welcome Back</h1><p>मोबाइल नंबर और 6 अंकों का PIN डालें</p>
+ <input id="loginnum" class="search" type="tel" inputmode="numeric" maxlength="10" placeholder="10 अंकों का मोबाइल नंबर">
+ <input id="loginpin" class="search" type="password" inputmode="numeric" maxlength="6" placeholder="6 अंकों का PIN">
  <button class="submit" onclick="login()">Login करें</button>
- <button class="authswitch" onclick="resetPassword()">Password भूल गए?</button>
  <button class="authswitch" onclick="showRegister()">नया अकाउंट बनाएँ</button>
- <div class="authnote">एक ही अकाउंट से कई मोबाइल पर लॉगिन कर सकते हैं। इंटरनेट न होने पर स्थानीय सेविंग उपलब्ध रहेगी; Sync इंटरनेट आने पर होगा।</div>
+ <div class="authnote">यह शुरुआती बिल्ड इस डिवाइस पर अकाउंट और डेटा रखता है। सभी डिवाइस में Live Sync जोड़ने के लिए Firebase Authentication और सुरक्षित Cloud Rules का अगला चरण आवश्यक है।</div>
  </div></div>`;
 }
 function showRegister(){
  document.getElementById('app').innerHTML=`<div class="authscreen"><div class="authcard">
  <div class="authlogo">₹</div><h1>नया अकाउंट</h1><p>पहली बार अपनी जानकारी दर्ज करें</p>
  <input id="regname" class="search" type="text" maxlength="40" placeholder="आपका Nickname">
- <input id="regemail" class="search" type="email" autocomplete="email" placeholder="Gmail ID">
- <input id="regpass" class="search" type="password" autocomplete="new-password" placeholder="Password (कम से कम 6 अक्षर)">
- <input id="regpass2" class="search" type="password" autocomplete="new-password" placeholder="Password दोबारा डालें">
+ <input id="regnum" class="search" type="tel" inputmode="numeric" maxlength="10" placeholder="10 अंकों का मोबाइल नंबर">
+ <input id="regpin" class="search" type="password" inputmode="numeric" maxlength="6" placeholder="6 अंकों का PIN">
+ <input id="regpin2" class="search" type="password" inputmode="numeric" maxlength="6" placeholder="PIN दोबारा डालें">
  <button class="submit" onclick="register()">Register करें</button>
  <button class="authswitch" onclick="showLogin()">पहले से अकाउंट है? Login</button>
- <div class="authnote">अकाउंट Firebase Authentication में बनेगा। अपना Password किसी के साथ साझा न करें।</div>
+ <div class="authnote">इस बिल्ड में अकाउंट इसी डिवाइस पर बनेगा। Cloud पर सुरक्षित multi-device login अगला चरण है।</div>
  </div></div>`;
 }
+async function pinHash(pin){const bytes=new TextEncoder().encode('hisab-kitab-local-v1:'+pin);const digest=await crypto.subtle.digest('SHA-256',bytes);return [...new Uint8Array(digest)].map(x=>x.toString(16).padStart(2,'0')).join('')}
 async function register(){
- const nm=document.getElementById('regname').value.trim();
- const email=document.getElementById('regemail').value.trim().toLowerCase();
- const pw=document.getElementById('regpass').value;
- const pw2=document.getElementById('regpass2').value;
+ const n=document.getElementById('regnum').value.trim(),nm=document.getElementById('regname').value.trim();
+ const p=document.getElementById('regpin').value.trim(),p2=document.getElementById('regpin2').value.trim();
  if(!nm){alert('कृपया Nickname डालें');return}
- if(!/^\\S+@\\S+\\.\\S+$/.test(email)){alert('सही Gmail ID डालें');return}
- if(pw.length<6){alert('Password कम से कम 6 अक्षर का होना चाहिए');return}
- if(pw!==pw2){alert('दोनों Password एक जैसे नहीं हैं');return}
- try{
-  const cred=await auth.createUserWithEmailAndPassword(email,pw);
-  await cred.user.updateProfile({displayName:nm});
-  userId=cred.user.uid;ownerName=nm;
-  localStorage.setItem('hk_user',userId);localStorage.setItem('hk_owner_name',ownerName);
-  data={personal:[],supplier:[],shop:[]};
-  await cloudDB.collection('users').doc(userId).collection('app').doc('data').set({data,ownerName,updatedAt:firebase.firestore.FieldValue.serverTimestamp()});
-  enterApp();
- }catch(e){alert(firebaseError(e))}
+ if(!/^\\d{10}$/.test(n)){alert('10 अंकों का मोबाइल नंबर डालें');return}
+ if(!/^\\d{6}$/.test(p)){alert('6 अंकों का PIN डालें');return}
+ if(p!==p2){alert('दोनों PIN एक जैसे नहीं हैं');return}
+ if(accounts[n]){alert('यह मोबाइल नंबर पहले से रजिस्टर है। Login करें।');showLogin();return}
+ accounts[n]={name:nm,pinHash:await pinHash(p)};
+ localStorage.setItem('hk_accounts',JSON.stringify(accounts));
+ userId=n;ownerName=nm;localStorage.setItem('hk_user',n);localStorage.setItem('hk_owner_name',nm);
+ loadData();enterApp();
 }
 async function login(){
- const email=document.getElementById('loginemail').value.trim().toLowerCase();
- const pw=document.getElementById('loginpass').value;
- if(!email||!pw){alert('Gmail ID और Password डालें');return}
- try{
-  const cred=await auth.signInWithEmailAndPassword(email,pw);
-  userId=cred.user.uid;ownerName=cred.user.displayName||'';
-  localStorage.setItem('hk_user',userId);localStorage.setItem('hk_owner_name',ownerName);
-  await loadData();enterApp();
- }catch(e){alert(firebaseError(e))}
+ const n=document.getElementById('loginnum').value.trim(),p=document.getElementById('loginpin').value.trim();
+ if(!/^\\d{10}$/.test(n)||!/^\\d{6}$/.test(p)){alert('मोबाइल नंबर और 6 अंकों का PIN सही डालें');return}
+ const a=accounts[n];if(!a||a.pinHash!==await pinHash(p)){alert('मोबाइल नंबर या PIN गलत है');return}
+ userId=n;ownerName=a.name;localStorage.setItem('hk_user',n);localStorage.setItem('hk_owner_name',ownerName);
+ loadData();enterApp();
 }
-async function resetPassword(){
- const email=document.getElementById('loginemail')?.value.trim().toLowerCase();
- if(!email){alert('पहले Gmail ID डालें');return}
- try{await auth.sendPasswordResetEmail(email);alert('Password Reset Link आपके Gmail पर भेज दिया गया है। Inbox और Spam फ़ोल्डर देखें।')}
- catch(e){alert(firebaseError(e))}
-}
-function firebaseError(e){
- const m=e?.code||'';
- if(m==='auth/email-already-in-use')return 'यह Gmail पहले से रजिस्टर है। Login करें।';
- if(m==='auth/invalid-email')return 'Gmail ID सही नहीं है।';
- if(m==='auth/weak-password')return 'Password कमजोर है। कम से कम 6 अक्षर रखें।';
- if(m==='auth/user-not-found'||m==='auth/wrong-password'||m==='auth/invalid-credential')return 'Gmail ID या Password सही नहीं है।';
- if(m==='auth/network-request-failed')return 'इंटरनेट कनेक्शन जाँचें और फिर कोशिश करें।';
- return 'Firebase त्रुटि: '+(e?.message||'कृपया दोबारा कोशिश करें');
-}
-function enterApp(){document.getElementById('app').innerHTML=`<header class="top"><div><div class="ownername" id="ownerNameDisplay"></div><div class="brand">₹ Hisab Kitab</div><div class="sub">आपका हिसाब, सुरक्षित आपके पास</div></div><button class="topbtn" onclick="openSettings()">⚙️</button></header><div class="summary" id="summary"></div><nav class="tabs"><button class="tab active" data-tab="personal">👤 Personal</button><button class="tab" data-tab="supplier">🏭 व्यापारी</button><button class="tab" data-tab="shop">🏪 दुकान</button></nav><div class="sectionhead"><h2 id="sectionTitle">Personal लेन-देन</h2><button class="add" id="addBtn">+ नया हिसाब</button></div><input class="search" id="search" placeholder="नाम से खोजें…" oninput="renderList()"><div class="list" id="list"></div><div class="fineprint">Firebase Cloud Sync • इंटरनेट न होने पर स्थानीय सेविंग</div>`;
+function enterApp(){document.getElementById('app').innerHTML=`<header class="top"><div><div class="ownername" id="ownerNameDisplay"></div><div class="brand">₹ Hisab Kitab</div><div class="sub">आपका हिसाब, सुरक्षित आपके पास</div></div><button class="topbtn" onclick="openSettings()">⚙️</button></header><div class="summary" id="summary"></div><nav class="tabs"><button class="tab active" data-tab="personal">👤 Personal</button><button class="tab" data-tab="supplier">🏭 व्यापारी</button><button class="tab" data-tab="shop">🏪 दुकान</button></nav><div class="sectionhead"><h2 id="sectionTitle">Personal लेन-देन</h2><button class="add" id="addBtn">+ नया हिसाब</button></div><input class="search" id="search" placeholder="नाम से खोजें…" oninput="renderList()"><div class="list" id="list"></div><div class="fineprint">स्थानीय शुरुआती बिल्ड • Cloud Live Sync अगला चरण</div>`;
  document.querySelector('.bottomnav').style.display='flex';render();
 }
-async function loadData(){
- data={personal:[],supplier:[],shop:[]};
- try{
-  const snap=await cloudDB.collection('users').doc(userId).collection('app').doc('data').get();
-  if(snap.exists){const v=snap.data();data=v.data||data;ownerName=v.ownerName||ownerName;}
-  localStorage.setItem(DB_PREFIX+userId,JSON.stringify(data));
- }catch(e){
-  const raw=localStorage.getItem(DB_PREFIX+userId);
-  if(raw){try{data=JSON.parse(raw)}catch(_){data={personal:[],supplier:[],shop:[]}}}
-  alert('Cloud से डेटा नहीं मिला। स्थानीय कॉपी खोली गई। इंटरनेट/Firestore Rules जाँचें।');
- }
-}
-async function save(){
- localStorage.setItem(DB_PREFIX+userId,JSON.stringify(data));
- render();
- try{
-  await cloudDB.collection('users').doc(userId).collection('app').doc('data').set(
-   {data,ownerName,updatedAt:firebase.firestore.FieldValue.serverTimestamp()},
-   {merge:true}
-  );
-  toast('हिसाब सेव और Cloud Sync हो गया ✓');
- }catch(e){toast('मोबाइल में सेव हुआ; Cloud Sync नहीं हुआ। इंटरनेट/Rules जाँचें।')}
-}
+function loadData(){try{let raw=localStorage.getItem(DB_PREFIX+userId);if(raw)data=JSON.parse(raw)}catch(e){data={personal:[],supplier:[],shop:[]}}}
+function save(){localStorage.setItem(DB_PREFIX+userId,JSON.stringify(data));toast('हिसाब सेव हो गया ✓');render()}
 const names={personal:'Personal लेन-देन',supplier:'व्यापारी का हिसाब',shop:'दुकान का लेन-देन'};
 function render(){document.getElementById('ownerNameDisplay').textContent=ownerName;document.querySelectorAll('.tab').forEach(b=>{b.classList.toggle('active',b.dataset.tab===tab);b.onclick=()=>{tab=b.dataset.tab;render()}});document.getElementById('sectionTitle').textContent=names[tab];document.getElementById('addBtn').textContent=tab==='supplier'?'+ नया बिल':tab==='shop'?'+ नई बिक्री':'+ नया हिसाब';document.getElementById('addBtn').onclick=()=>openAdd();renderSummary();renderList()}
 function totals(type){let all=data[type]||[];let total=all.reduce((s,x)=>s+(Number(x.amount)||0),0);let paid=all.reduce((s,x)=>s+(Number(x.initialPaid)||0)+(x.payments||[]).reduce((a,p)=>a+(Number(p.amount)||0),0),0);let due=type==='personal'?all.reduce((s,x)=>s+(x.direction==='owed'?Math.max(0,x.amount-paid):0)+(x.direction==='owes'?0:0),0):total-paid;let receivable=type==='personal'?all.reduce((s,x)=>s+(x.direction==='owes'?Math.max(0,x.amount-paid):0),0):type==='shop'?due:0;let payable=type==='personal'?all.reduce((s,x)=>s+(x.direction==='owed'?Math.max(0,x.amount-paid):0),0):type==='supplier'?due:0;return {total,paid,due,receivable,payable}}
@@ -171,9 +111,7 @@ function openReports(){showModal(`<h3>रिपोर्ट / PDF</h3><div class
 function reportPrint(){let t=document.getElementById('reporttab').value,from=document.getElementById('from').value,to=document.getElementById('to').value;let arr=data[t].filter(x=>x.date>=from&&x.date<=to);let rows=arr.map(x=>{let p=(x.payments||[]).reduce((s,v)=>s+v.amount,0)+(x.initialPaid||0);return `<tr><td>${fmtDate(x.date)}</td><td>${esc(x.name)}</td><td>${esc(x.note||'')}</td><td>${x.amount}</td><td>${p}</td><td>${x.amount-p}</td></tr>`}).join('');let html=`<html><head><title>Hisab Kitab Report</title><style>body{font-family:Arial;padding:20px}table{width:100%;border-collapse:collapse}td,th{border:1px solid #aaa;padding:8px;text-align:left}</style></head><body><h2>Hisab Kitab — ${names[t]}</h2><p>${from} से ${to}</p><table><thead><tr><th>तारीख</th><th>नाम</th><th>नोट</th><th>कुल</th><th>जमा</th><th>बाकी</th></tr></thead><tbody>${rows}</tbody></table><p>कुल रिकॉर्ड: ${arr.length}</p></body></html>`;let w=window.open('','_blank');w.document.write(html);w.document.close();w.focus();setTimeout(()=>w.print(),350);closeModal()}
 function backupData(){let payload={app:'Hisab Kitab',version:1,userId,data,exportedAt:new Date().toISOString()};let blob=new Blob([JSON.stringify(payload,null,2)],{type:'application/json'});let a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='hisab-kitab-backup-'+userId+'.json';a.click();URL.revokeObjectURL(a.href);toast('Backup डाउनलोड शुरू हुआ')}
 function restorePicker(){let inp=document.createElement('input');inp.type='file';inp.accept='.json,application/json';inp.onchange=()=>{let f=inp.files[0];if(!f)return;let r=new FileReader();r.onload=()=>{try{let p=JSON.parse(r.result);if(p.app!=='Hisab Kitab'||!p.data)throw Error();if(p.userId!==userId&&!confirm('यह Backup दूसरे User ID का है। फिर भी Restore करें?'))return;data=p.data;save();toast('Backup Restore हो गया')}catch(e){alert('Backup फाइल सही नहीं है')}};r.readAsText(f)};inp.click()}
-function openSettings(){showModal(`<h3>Settings</h3><div class="field"><label>आपका नाम</label><input id="ownerNameEdit" value="${esc(ownerName)}"></div><button class="smallbtn" onclick="saveOwnerName()">नाम सेव करें</button><div class="detailline"><span>Login Gmail</span><b>${esc(auth.currentUser?.email||'')}</b></div><p class="fineprint">आपका हिसाब Firebase खाते में सेव होता है। हर डिवाइस पर इसी Gmail से लॉगिन करें। बिल फोटो अभी केवल इसी डिवाइस की स्थानीय कॉपी में रहती है।</p><button class="smallbtn red" onclick="logoutLocal()">Logout</button>`)}
-async function saveOwnerName(){let nm=document.getElementById('ownerNameEdit').value.trim();if(!nm){alert('नाम खाली नहीं हो सकता');return;}ownerName=nm;localStorage.setItem('hk_owner_name',nm);try{await auth.currentUser.updateProfile({displayName:nm});await cloudDB.collection('users').doc(userId).collection('app').doc('data').set({ownerName:nm},{merge:true});}catch(e){alert('नाम स्थानीय रूप से बदला, Cloud पर अपडेट नहीं हुआ।')}closeModal();render();toast('नाम अपडेट हो गया ✓')}
-async function logoutLocal(){if(confirm('Logout करें? Cloud में सेव डेटा सुरक्षित रहेगा।')){try{await auth.signOut()}catch(e){}userId=null;ownerName='';showWelcome()}}
+function openSettings(){showModal(`<h3>Settings</h3><div class="field"><label>आपका नाम (शीर्षक पर दिखेगा)</label><input id="ownerNameEdit" value="${esc(ownerName)}"></div><button class="smallbtn" onclick="saveOwnerName()">नाम सेव करें</button><div class="detailline"><span>Login User ID</span><b>${esc(userId||'')}</b></div><p class="fineprint">इस शुरुआती संस्करण में डेटा इस डिवाइस पर सुरक्षित है। Live Cloud Sync अभी जोड़ा जाना बाकी है।</p><button class="smallbtn red" onclick="logoutLocal()">इस डिवाइस से Logout</button>`)}function saveOwnerName(){let nm=document.getElementById('ownerNameEdit').value.trim();if(!nm){alert('नाम खाली नहीं हो सकता');return;}ownerName=nm;localStorage.setItem('hk_owner_name',nm);if(accounts[userId]){accounts[userId].name=nm;localStorage.setItem('hk_accounts',JSON.stringify(accounts));}closeModal();render();toast('नाम अपडेट हो गया ✓')}function logoutLocal(){if(confirm('Logout करें? इस डिवाइस में सेव डेटा रहेगा।')){userId=null;ownerName='';showWelcome()}}
 function showModal(s){document.getElementById('modal').innerHTML=s;document.getElementById('modalwrap').classList.add('show')}function closeModal(){document.getElementById('modalwrap').classList.remove('show')}function toast(s){let e=document.getElementById('toast');e.textContent=s;e.classList.add('show');setTimeout(()=>e.classList.remove('show'),2300)}function today(){return new Date().toISOString().slice(0,10)}function fmt(n){return (Number(n)||0).toLocaleString('en-IN')}function fmtDate(s){if(!s)return '';let [y,m,d]=s.split('-');return `${d}/${m}/${y}`}function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 boot();
 </script></body></html>
