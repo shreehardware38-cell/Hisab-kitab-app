@@ -74,8 +74,8 @@ async function register(){
  const n=document.getElementById('regnum').value.trim(),nm=document.getElementById('regname').value.trim();
  const p=document.getElementById('regpin').value.trim(),p2=document.getElementById('regpin2').value.trim();
  if(!nm){alert('कृपया Nickname डालें');return}
- if(!/^\\d{10}$/.test(n)){alert('10 अंकों का मोबाइल नंबर डालें');return}
- if(!/^\\d{6}$/.test(p)){alert('6 अंकों का PIN डालें');return}
+ if(!/^\d{10}$/.test(n)){alert('10 अंकों का मोबाइल नंबर डालें');return}
+ if(!/^\d{6}$/.test(p)){alert('6 अंकों का PIN डालें');return}
  if(p!==p2){alert('दोनों PIN एक जैसे नहीं हैं');return}
  if(accounts[n]){alert('यह मोबाइल नंबर पहले से रजिस्टर है। Login करें।');showLogin();return}
  accounts[n]={name:nm,pinHash:await pinHash(p)};
@@ -85,7 +85,7 @@ async function register(){
 }
 async function login(){
  const n=document.getElementById('loginnum').value.trim(),p=document.getElementById('loginpin').value.trim();
- if(!/^\\d{10}$/.test(n)||!/^\\d{6}$/.test(p)){alert('मोबाइल नंबर और 6 अंकों का PIN सही डालें');return}
+ if(!/^\d{10}$/.test(n)||!/^\d{6}$/.test(p)){alert('मोबाइल नंबर और 6 अंकों का PIN सही डालें');return}
  const a=accounts[n];if(!a||a.pinHash!==await pinHash(p)){alert('मोबाइल नंबर या PIN गलत है');return}
  userId=n;ownerName=a.name;localStorage.setItem('hk_user',n);localStorage.setItem('hk_owner_name',ownerName);
  loadData();enterApp();
