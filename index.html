@@ -71,10 +71,14 @@ function showRegister(){
 }
 async function pinHash(pin){const bytes=new TextEncoder().encode('hisab-kitab-local-v1:'+pin);const digest=await crypto.subtle.digest('SHA-256',bytes);return [...new Uint8Array(digest)].map(x=>x.toString(16).padStart(2,'0')).join('')}
 async function register(){
- const n=document.getElementById('regnum').value.trim(),nm=document.getElementById('regname').value.trim();
+ const rawNum=document.getElementById('regnum').value||'';
+ const digits=rawNum.replace(/[^0-9]/g,'');
+ const n=digits.length>10 && digits.startsWith('91') ? digits.slice(-10) : digits;
+ const nm=document.getElementById('regname').value.trim();
  const p=document.getElementById('regpin').value.trim(),p2=document.getElementById('regpin2').value.trim();
  if(!nm){alert('कृपया Nickname डालें');return}
- if(!/^\d{10}$/.test(n)){alert('10 अंकों का मोबाइल नंबर डालें');return}
+ if(n.length!==10 || !/^[0-9]{10}$/.test(n)){alert('मोबाइल नंबर में 10 अंक होने चाहिए। अभी '+n.length+' अंक पढ़े गए। नंबर वाले बॉक्स को खाली करके फिर से टाइप करें।');return}
+ document.getElementById('regnum').value=n;
  if(!/^\d{6}$/.test(p)){alert('6 अंकों का PIN डालें');return}
  if(p!==p2){alert('दोनों PIN एक जैसे नहीं हैं');return}
  if(accounts[n]){alert('यह मोबाइल नंबर पहले से रजिस्टर है। Login करें।');showLogin();return}
