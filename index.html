@@ -78,6 +78,55 @@ let cloudUnsubscribe=null;
 let authActionInProgress=false;
 let activatingUid='';
 let pinVerified=false;
+let pinGateUid='';
+let appLoadedUid='';
+const PIN_ITERATIONS=210000;
+function pinStorageKey(uid){return 'hk_pin_v1_'+uid;}
+function getPinRecord(uid){try{return JSON.parse(localStorage.getItem(pinStorageKey(uid))||'null')}catch(e){return null}}
+async function makePinHash(pin,salt){
+ const enc=new TextEncoder();
+ const key=await crypto.subtle.importKey('raw',enc.encode(pin),'PBKDF2',false,['deriveBits']);
+ const bits=await crypto.subtle.deriveBits({name:'PBKDF2',salt:Uint8Array.from(atob(salt),c=>c.charCodeAt(0)),iterations:PIN_ITERATIONS,hash:'SHA-256'},key,256);
+ return btoa(String.fromCharCode(...new Uint8Array(bits)));
+}
+function randomSalt(){const bytes=crypto.getRandomValues(new Uint8Array(16));return btoa(String.fromCharCode(...bytes));}
+async function saveDevicePin(pin){const salt=randomSalt();const hash=await makePinHash(pin,salt);localStorage.setItem(pinStorageKey(userId),JSON.stringify({salt,hash,iterations:PIN_ITERATIONS}));}
+async function checkDevicePin(pin){const rec=getPinRecord(userId);if(!rec||!rec.salt||!rec.hash)return false;const hash=await makePinHash(pin,rec.salt);return hash===rec.hash;}
+function showPinSetup(message='इस मोबाइल के लिए 6 अंकों का PIN बनाएँ'){
+ pinGateUid=userId;pinVerified=false;
+ document.getElementById('app').innerHTML=`<div class="authscreen"><div class="authcard"><div class="authlogo">🔐</div><h1>PIN बनाएँ</h1><p>${message}</p><input id="newPin" class="search" type="password" inputmode="numeric" maxlength="6" placeholder="6 अंकों का PIN" autocomplete="new-password"><input id="confirmPin" class="search" type="password" inputmode="numeric" maxlength="6" placeholder="PIN दोबारा डालें" autocomplete="new-password"><button class="submit" onclick="createDevicePin()">PIN सेव करें</button><div class="authnote">यह PIN केवल इसी मोबाइल में सेव होगा। दूसरे मोबाइल पर अलग PIN बना सकते हैं।</div></div></div>`;
+ document.querySelector('.bottomnav').style.display='none';
+}
+async function createDevicePin(){
+ const a=document.getElementById('newPin')?.value||'',b=document.getElementById('confirmPin')?.value||'';
+ if(!/^\d{6}$/.test(a)){alert('PIN ठीक 6 अंकों का होना चाहिए');return;}
+ if(a!==b){alert('दोनों PIN एक जैसे नहीं हैं');return;}
+ try{await saveDevicePin(a);pinVerified=true;await finishUserActivation();}catch(e){alert('PIN सेव नहीं हुआ। इस मोबाइल का ब्राउज़र अपडेट करें और फिर कोशिश करें।');console.error(e)}
+}
+function showPinUnlock(){
+ pinGateUid=userId;pinVerified=false;
+ document.getElementById('app').innerHTML=`<div class="authscreen"><div class="authcard"><div class="authlogo">🔐</div><h1>Hisab Kitab</h1><p>ऐप खोलने के लिए अपना 6 अंकों का PIN डालें</p><input id="unlockPin" class="search" type="password" inputmode="numeric" maxlength="6" placeholder="6 अंकों का PIN" autocomplete="current-password"><button class="submit" onclick="unlockWithPin()">ऐप खोलें</button><button class="authswitch" onclick="showForgotPin()">PIN भूल गए?</button><div class="authnote">यह PIN इसी मोबाइल के लिए है।</div></div></div>`;
+ document.querySelector('.bottomnav').style.display='none';
+}
+async function unlockWithPin(){
+ const pin=document.getElementById('unlockPin')?.value||'';if(!/^\d{6}$/.test(pin)){alert('6 अंकों का PIN डालें');return;}
+ try{if(!await checkDevicePin(pin)){alert('PIN सही नहीं है। दोबारा कोशिश करें।');return;}pinVerified=true;await finishUserActivation();}catch(e){alert('PIN जाँच नहीं हो पाई। Gmail से दोबारा लॉगिन करें।');}
+}
+function showForgotPin(){
+ const email=auth.currentUser?.email||'';
+ document.getElementById('app').innerHTML=`<div class="authscreen"><div class="authcard"><div class="authlogo">✉️</div><h1>PIN रीसेट</h1><p>अपना Gmail Password डालकर सत्यापन करें</p><input id="pinResetEmail" class="search" type="email" value="${esc(email)}" placeholder="Gmail ID"><input id="pinResetPassword" class="search" type="password" autocomplete="current-password" placeholder="Gmail Password"><button class="submit" onclick="verifyAndResetPin()">सत्यापन करें</button><button class="authswitch" onclick="showPinUnlock()">वापस जाएँ</button></div></div>`;
+ document.querySelector('.bottomnav').style.display='none';
+}
+async function verifyAndResetPin(){
+ const email=document.getElementById('pinResetEmail').value.trim().toLowerCase(),password=document.getElementById('pinResetPassword').value;
+ if(!email||!password){alert('Gmail ID और Password डालें');return;}
+ try{const credential=firebase.auth.EmailAuthProvider.credential(email,password);await auth.currentUser.reauthenticateWithCredential(credential);showPinSetup('सत्यापन सफल। अब नया 6 अंकों का PIN बनाएँ।');}
+ catch(e){alert(firebaseError(e));}
+}
+async function finishUserActivation(){
+ if(!userId||!pinVerified)return;
+ await loadData();localStorage.setItem('hk_user',userId);localStorage.setItem('hk_owner_name',ownerName);appLoadedUid=userId;enterApp();startCloudSync();
+}
 function emptyData(){return {personal:[],supplier:[],shop:[]}}
 function normalizeData(value){
  const v=value&&typeof value==='object'?value:{};
@@ -105,13 +154,9 @@ function boot(){
  });
 }
 async function activateUser(user){
- if(activatingUid===user.uid && userId===user.uid)return;
- activatingUid=user.uid;stopCloudSync();userId=user.uid;
- ownerName=user.displayName||localStorage.getItem('hk_owner_name')||'';
- await loadData();
- localStorage.setItem('hk_user',userId);
- localStorage.setItem('hk_owner_name',ownerName);
- enterApp();startCloudSync();
+ if(appLoadedUid===user.uid || pinGateUid===user.uid)return;
+ activatingUid=user.uid;stopCloudSync();userId=user.uid;ownerName=user.displayName||localStorage.getItem('hk_owner_name')||'';
+ if(getPinRecord(userId))showPinUnlock();else showPinSetup();
 }
 function showWelcome(){
  document.getElementById('app').innerHTML=`<div class="authscreen"><div class="authcard">
@@ -186,7 +231,7 @@ async function register(){
   }catch(writeError){
    alert('Gmail अकाउंट बन गया, लेकिन Cloud में शुरुआती डेटा सेव नहीं हुआ। दोबारा Login करके कोशिश करें। कारण: '+(writeError.message||writeError));
   }
-  activatingUid=userId;enterApp();startCloudSync();authActionInProgress=false;
+  activatingUid=userId;pinGateUid='';appLoadedUid='';authActionInProgress=false;showPinSetup('अकाउंट बन गया है। इस मोबाइल के लिए 6 अंकों का PIN बनाएँ।');
  }catch(e){
   authActionInProgress=false;alert(firebaseError(e));
  }
@@ -291,9 +336,9 @@ function openReports(){showModal(`<h3>रिपोर्ट / PDF</h3><div class
 function reportPrint(){let t=document.getElementById('reporttab').value,from=document.getElementById('from').value,to=document.getElementById('to').value;let arr=data[t].filter(x=>x.date>=from&&x.date<=to);let rows=arr.map(x=>{let p=(x.payments||[]).reduce((s,v)=>s+v.amount,0)+(x.initialPaid||0);return `<tr><td>${fmtDate(x.date)}</td><td>${esc(x.name)}</td><td>${esc(x.note||'')}</td><td>${x.amount}</td><td>${p}</td><td>${x.amount-p}</td></tr>`}).join('');let html=`<html><head><title>Hisab Kitab Report</title><style>body{font-family:Arial;padding:20px}table{width:100%;border-collapse:collapse}td,th{border:1px solid #aaa;padding:8px;text-align:left}</style></head><body><h2>Hisab Kitab — ${names[t]}</h2><p>${from} से ${to}</p><table><thead><tr><th>तारीख</th><th>नाम</th><th>नोट</th><th>कुल</th><th>जमा</th><th>बाकी</th></tr></thead><tbody>${rows}</tbody></table><p>कुल रिकॉर्ड: ${arr.length}</p></body></html>`;let w=window.open('','_blank');w.document.write(html);w.document.close();w.focus();setTimeout(()=>w.print(),350);closeModal()}
 function backupData(){let payload={app:'Hisab Kitab',version:1,userId,data,exportedAt:new Date().toISOString()};let blob=new Blob([JSON.stringify(payload,null,2)],{type:'application/json'});let a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='hisab-kitab-backup-'+userId+'.json';a.click();URL.revokeObjectURL(a.href);toast('Backup डाउनलोड शुरू हुआ')}
 function restorePicker(){let inp=document.createElement('input');inp.type='file';inp.accept='.json,application/json';inp.onchange=()=>{let f=inp.files[0];if(!f)return;let r=new FileReader();r.onload=()=>{try{let p=JSON.parse(r.result);if(p.app!=='Hisab Kitab'||!p.data)throw Error();if(p.userId!==userId&&!confirm('यह Backup दूसरे User ID का है। फिर भी Restore करें?'))return;data=p.data;save();toast('Backup Restore हो गया')}catch(e){alert('Backup फाइल सही नहीं है')}};r.readAsText(f)};inp.click()}
-function openSettings(){showModal(`<h3>Settings</h3><div class="field"><label>आपका नाम (शीर्षक पर दिखेगा)</label><input id="ownerNameEdit" value="${esc(ownerName)}"></div><button class="smallbtn" onclick="saveOwnerName()">नाम सेव करें</button><div class="detailline"><span>Firebase User ID</span><b>${esc(userId||'')}</b></div><p class="fineprint">आपका हिसाब Firebase Cloud में सेव है और इसी Gmail से दूसरे मोबाइल में भी Sync होगा। Password बदलने के लिए Login स्क्रीन पर Forgot Password चुनें।</p><button class="smallbtn red" onclick="logoutLocal()">Logout करें</button>`)}
+function openSettings(){showModal(`<h3>Settings</h3><div class="field"><label>आपका नाम (शीर्षक पर दिखेगा)</label><input id="ownerNameEdit" value="${esc(ownerName)}"></div><button class="smallbtn" onclick="saveOwnerName()">नाम सेव करें</button><div class="detailline"><span>Firebase User ID</span><b>${esc(userId||'')}</b></div><p class="fineprint">आपका हिसाब Firebase Cloud में सेव है और इसी Gmail से दूसरे मोबाइल में भी Sync होगा। Password बदलने के लिए Login स्क्रीन पर Forgot Password चुनें।</p><button class="smallbtn" onclick="showForgotPin()">इस मोबाइल का PIN बदलें</button><button class="smallbtn red" onclick="logoutLocal()">Logout करें</button>`)}
 async function saveOwnerName(){let nm=document.getElementById('ownerNameEdit').value.trim();if(!nm){alert('नाम खाली नहीं हो सकता');return;}ownerName=nm;localStorage.setItem('hk_owner_name',nm);try{if(auth.currentUser)await auth.currentUser.updateProfile({displayName:nm});await userDoc().set({ownerName:nm,updatedAt:firebase.firestore.FieldValue.serverTimestamp()},{merge:true});}catch(e){toast('नाम मोबाइल में बदला, Cloud अपडेट नहीं हुआ');}closeModal();render();toast('नाम अपडेट हो गया ✓')}
-async function logoutLocal(){if(confirm('Logout करें? Cloud में सेव डेटा सुरक्षित रहेगा।')){stopCloudSync();authActionInProgress=true;try{await auth.signOut()}catch(e){}userId=null;ownerName='';data=emptyData();activatingUid='';authActionInProgress=false;showWelcome()}}
+async function logoutLocal(){if(confirm('Logout करें? Cloud में सेव डेटा सुरक्षित रहेगा।')){stopCloudSync();authActionInProgress=true;try{await auth.signOut()}catch(e){}userId=null;ownerName='';data=emptyData();activatingUid='';pinGateUid='';appLoadedUid='';pinVerified=false;authActionInProgress=false;showWelcome()}}
 function showModal(s){document.getElementById('modal').innerHTML=s;document.getElementById('modalwrap').classList.add('show')}function closeModal(){document.getElementById('modalwrap').classList.remove('show')}function toast(s){let e=document.getElementById('toast');e.textContent=s;e.classList.add('show');setTimeout(()=>e.classList.remove('show'),2300)}function today(){return new Date().toISOString().slice(0,10)}function fmt(n){return (Number(n)||0).toLocaleString('en-IN')}function fmtDate(s){if(!s)return '';let [y,m,d]=s.split('-');return `${d}/${m}/${y}`}function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 boot();
 </script></body></html>
