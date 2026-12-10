@@ -80,52 +80,73 @@ let activatingUid='';
 let pinVerified=false;
 let pinGateUid='';
 let appLoadedUid='';
-const PIN_ITERATIONS=210000;
-function pinStorageKey(uid){return 'hk_pin_v1_'+uid;}
-function getPinRecord(uid){try{return JSON.parse(localStorage.getItem(pinStorageKey(uid))||'null')}catch(e){return null}}
-async function makePinHash(pin,salt){
+// Shared PIN: stored in Firestore for this Gmail account, not in device localStorage.
+const PIN_ITERATIONS=310000;
+let pinBusy=false;
+async function derivePinHash(pin,saltB64,iterations=PIN_ITERATIONS){
  const enc=new TextEncoder();
  const key=await crypto.subtle.importKey('raw',enc.encode(pin),'PBKDF2',false,['deriveBits']);
- const bits=await crypto.subtle.deriveBits({name:'PBKDF2',salt:Uint8Array.from(atob(salt),c=>c.charCodeAt(0)),iterations:PIN_ITERATIONS,hash:'SHA-256'},key,256);
+ const salt=Uint8Array.from(atob(saltB64),c=>c.charCodeAt(0));
+ const bits=await crypto.subtle.deriveBits({name:'PBKDF2',salt,iterations,hash:'SHA-256'},key,256);
  return btoa(String.fromCharCode(...new Uint8Array(bits)));
 }
 function randomSalt(){const bytes=crypto.getRandomValues(new Uint8Array(16));return btoa(String.fromCharCode(...bytes));}
-async function saveDevicePin(pin){const salt=randomSalt();const hash=await makePinHash(pin,salt);localStorage.setItem(pinStorageKey(userId),JSON.stringify({salt,hash,iterations:PIN_ITERATIONS}));}
-async function checkDevicePin(pin){const rec=getPinRecord(userId);if(!rec||!rec.salt||!rec.hash)return false;const hash=await makePinHash(pin,rec.salt);return hash===rec.hash;}
-function showPinSetup(message='इस मोबाइल के लिए 6 अंकों का PIN बनाएँ'){
+async function pinGate(){
  pinGateUid=userId;pinVerified=false;
- document.getElementById('app').innerHTML=`<div class="authscreen"><div class="authcard"><div class="authlogo">🔐</div><h1>PIN बनाएँ</h1><p>${message}</p><input id="newPin" class="search" type="password" inputmode="numeric" maxlength="6" placeholder="6 अंकों का PIN" autocomplete="new-password"><input id="confirmPin" class="search" type="password" inputmode="numeric" maxlength="6" placeholder="PIN दोबारा डालें" autocomplete="new-password"><button class="submit" onclick="createDevicePin()">PIN सेव करें</button><div class="authnote">यह PIN केवल इसी मोबाइल में सेव होगा। दूसरे मोबाइल पर अलग PIN बना सकते हैं।</div></div></div>`;
+ try{
+  const snap=await userDoc().get();
+  const p=snap.exists?(snap.data()||{}).pinAuth:null;
+  showPinScreen(p?.salt&&p?.hash?'unlock':'create');
+ }catch(e){showPinMessage('PIN जाँचने के लिए इंटरनेट जरूरी है। कृपया दोबारा कोशिश करें।');}
+}
+function showPinMessage(message){
+ document.getElementById('app').innerHTML=`<div class="authscreen"><div class="authcard"><div class="authlogo">🔐</div><h1>Hisab Kitab</h1><p>${esc(message)}</p><button class="submit" onclick="pinGate()">दोबारा कोशिश करें</button><button class="authswitch" onclick="logoutLocal()">Logout</button></div></div>`;
  document.querySelector('.bottomnav').style.display='none';
 }
-async function createDevicePin(){
- const a=document.getElementById('newPin')?.value||'',b=document.getElementById('confirmPin')?.value||'';
- if(!/^\d{6}$/.test(a)){alert('PIN ठीक 6 अंकों का होना चाहिए');return;}
- if(a!==b){alert('दोनों PIN एक जैसे नहीं हैं');return;}
- try{await saveDevicePin(a);pinVerified=true;await finishUserActivation();}catch(e){alert('PIN सेव नहीं हुआ। इस मोबाइल का ब्राउज़र अपडेट करें और फिर कोशिश करें।');console.error(e)}
-}
-function showPinUnlock(){
- pinGateUid=userId;pinVerified=false;
- document.getElementById('app').innerHTML=`<div class="authscreen"><div class="authcard"><div class="authlogo">🔐</div><h1>Hisab Kitab</h1><p>ऐप खोलने के लिए अपना 6 अंकों का PIN डालें</p><input id="unlockPin" class="search" type="password" inputmode="numeric" maxlength="6" placeholder="6 अंकों का PIN" autocomplete="current-password"><button class="submit" onclick="unlockWithPin()">ऐप खोलें</button><button class="authswitch" onclick="showForgotPin()">PIN भूल गए?</button><div class="authnote">यह PIN इसी मोबाइल के लिए है।</div></div></div>`;
+function showPinScreen(mode,message=''){
+ const creating=mode==='create';
+ document.getElementById('app').innerHTML=`<div class="authscreen"><div class="authcard"><div class="authlogo">🔐</div><h1>${creating?'6 डिजिट PIN बनाएँ':'PIN डालें'}</h1><p>${creating?'यह PIN आपके इसी Gmail खाते के सभी मोबाइल पर काम करेगा।':'अपने दूसरे मोबाइल पर बनाया हुआ वही 6 डिजिट PIN डालें।'}</p>${message?`<p style="color:#b45309">${esc(message)}</p>`:''}<input id="sharedPin1" class="search" type="password" inputmode="numeric" maxlength="6" autocomplete="off" placeholder="${creating?'नया 6 डिजिट PIN':'6 डिजिट PIN'}">${creating?'<input id="sharedPin2" class="search" type="password" inputmode="numeric" maxlength="6" autocomplete="off" placeholder="PIN दोबारा डालें">':''}<button class="submit" onclick="${creating?'createSharedPin()':'verifySharedPin()'}">${creating?'PIN सेव करें':'Unlock करें'}</button>${creating?'':'<button class="authswitch" onclick="forgotSharedPin()">PIN भूल गए? Gmail Password से बदलें</button>'}<button class="authswitch" onclick="logoutLocal()">दूसरे Gmail से Login</button><div class="authnote">PIN सभी मोबाइल पर एक जैसा रहेगा। PIN बदलने पर नया PIN इसी खाते के सभी मोबाइल पर लागू होगा।</div></div></div>`;
  document.querySelector('.bottomnav').style.display='none';
 }
-async function unlockWithPin(){
- const pin=document.getElementById('unlockPin')?.value||'';if(!/^\d{6}$/.test(pin)){alert('6 अंकों का PIN डालें');return;}
- try{if(!await checkDevicePin(pin)){alert('PIN सही नहीं है। दोबारा कोशिश करें।');return;}pinVerified=true;await finishUserActivation();}catch(e){alert('PIN जाँच नहीं हो पाई। Gmail से दोबारा लॉगिन करें।');}
+async function createSharedPin(){
+ if(pinBusy)return;pinBusy=true;
+ try{
+  const p1=document.getElementById('sharedPin1')?.value||'',p2=document.getElementById('sharedPin2')?.value||'';
+  if(!/^\d{6}$/.test(p1)){alert('PIN ठीक 6 अंकों का होना चाहिए');return;}
+  if(p1!==p2){alert('दोनों PIN एक जैसे नहीं हैं');return;}
+  const salt=randomSalt(),hash=await derivePinHash(p1,salt);
+  await userDoc().set({pinAuth:{salt,hash,iterations:PIN_ITERATIONS,updatedAt:firebase.firestore.FieldValue.serverTimestamp()}},{merge:true});
+  pinVerified=true;await finishUserActivation();
+ }catch(e){alert('PIN सेव नहीं हुआ। इंटरनेट और Firestore Rules जाँचें।');console.error(e);}
+ finally{pinBusy=false;}
 }
-function showForgotPin(){
- const email=auth.currentUser?.email||'';
- document.getElementById('app').innerHTML=`<div class="authscreen"><div class="authcard"><div class="authlogo">✉️</div><h1>PIN रीसेट</h1><p>अपना Gmail Password डालकर सत्यापन करें</p><input id="pinResetEmail" class="search" type="email" value="${esc(email)}" placeholder="Gmail ID"><input id="pinResetPassword" class="search" type="password" autocomplete="current-password" placeholder="Gmail Password"><button class="submit" onclick="verifyAndResetPin()">सत्यापन करें</button><button class="authswitch" onclick="showPinUnlock()">वापस जाएँ</button></div></div>`;
- document.querySelector('.bottomnav').style.display='none';
+async function verifySharedPin(){
+ if(pinBusy)return;pinBusy=true;
+ try{
+  const pin=document.getElementById('sharedPin1')?.value||'';
+  if(!/^\d{6}$/.test(pin)){alert('6 अंकों का PIN डालें');return;}
+  const snap=await userDoc().get(),p=snap.exists?(snap.data()||{}).pinAuth:null;
+  if(!p?.salt||!p?.hash){showPinScreen('create');return;}
+  const hash=await derivePinHash(pin,p.salt,p.iterations||PIN_ITERATIONS);
+  if(hash!==p.hash){alert('PIN गलत है');return;}
+  pinVerified=true;await finishUserActivation();
+ }catch(e){alert('PIN जाँच नहीं हो पाया। इंटरनेट जाँचें।');console.error(e);}
+ finally{pinBusy=false;}
 }
-async function verifyAndResetPin(){
- const email=document.getElementById('pinResetEmail').value.trim().toLowerCase(),password=document.getElementById('pinResetPassword').value;
- if(!email||!password){alert('Gmail ID और Password डालें');return;}
- try{const credential=firebase.auth.EmailAuthProvider.credential(email,password);await auth.currentUser.reauthenticateWithCredential(credential);showPinSetup('सत्यापन सफल। अब नया 6 अंकों का PIN बनाएँ।');}
- catch(e){alert(firebaseError(e));}
+async function forgotSharedPin(){
+ const email=auth.currentUser?.email;
+ if(!email){alert('पहले Gmail से दोबारा Login करें');return;}
+ const password=prompt('PIN बदलने के लिए अपना Gmail Password डालें:');
+ if(!password)return;
+ try{
+  const credential=firebase.auth.EmailAuthProvider.credential(email,password);
+  await auth.currentUser.reauthenticateWithCredential(credential);
+  showPinScreen('create','Gmail Password सही है। अब नया साझा PIN बनाएँ।');
+ }catch(e){alert(firebaseError(e));}
 }
 async function finishUserActivation(){
  if(!userId||!pinVerified)return;
- await loadData();localStorage.setItem('hk_user',userId);localStorage.setItem('hk_owner_name',ownerName);appLoadedUid=userId;enterApp();startCloudSync();
+ await loadData();localStorage.setItem('hk_user',userId);localStorage.setItem('hk_owner_name',ownerName);appLoadedUid=userId;pinGateUid='';enterApp();startCloudSync();
 }
 function emptyData(){return {personal:[],supplier:[],shop:[]}}
 function normalizeData(value){
@@ -156,7 +177,7 @@ function boot(){
 async function activateUser(user){
  if(appLoadedUid===user.uid || pinGateUid===user.uid)return;
  activatingUid=user.uid;stopCloudSync();userId=user.uid;ownerName=user.displayName||localStorage.getItem('hk_owner_name')||'';
- if(getPinRecord(userId))showPinUnlock();else showPinSetup();
+ await pinGate();
 }
 function showWelcome(){
  document.getElementById('app').innerHTML=`<div class="authscreen"><div class="authcard">
@@ -231,7 +252,7 @@ async function register(){
   }catch(writeError){
    alert('Gmail अकाउंट बन गया, लेकिन Cloud में शुरुआती डेटा सेव नहीं हुआ। दोबारा Login करके कोशिश करें। कारण: '+(writeError.message||writeError));
   }
-  activatingUid=userId;pinGateUid='';appLoadedUid='';authActionInProgress=false;showPinSetup('अकाउंट बन गया है। इस मोबाइल के लिए 6 अंकों का PIN बनाएँ।');
+  activatingUid=userId;pinGateUid='';appLoadedUid='';authActionInProgress=false;await pinGate();
  }catch(e){
   authActionInProgress=false;alert(firebaseError(e));
  }
@@ -325,11 +346,7 @@ function totals(type){let all=data[type]||[];let total=all.reduce((s,x)=>s+(Numb
 function renderSummary(){let t1=totals('personal'),t2=totals('supplier'),t3=totals('shop');let recv=t1.receivable+t3.receivable, pay=t1.payable+t2.payable,net=recv-pay;document.getElementById('summary').innerHTML=`<div class="tile green"><small>⬆ कुल लेना है</small><strong>₹${fmt(recv)}</strong></div><div class="tile orange"><small>⬇ कुल देना है</small><strong>₹${fmt(pay)}</strong></div><div class="tile balanceTile"><small>◈ नेट बैलेंस</small><strong>₹${fmt(Math.abs(net))}</strong></div>`}
 function ledgerKey(x){return (x.name||'').trim().toLocaleLowerCase()+(tab==='personal'?'|'+(x.direction||''):'')}
 function ledgerGroups(){let map=new Map();(data[tab]||[]).forEach(x=>{let k=ledgerKey(x);if(!map.has(k))map.set(k,{key:k,name:x.name,direction:x.direction||'',items:[]});map.get(k).items.push(x)});return [...map.values()].map(g=>{g.items.sort((a,b)=>(a.date||'').localeCompare(b.date||'')||a.created-b.created);g.total=g.items.reduce((s,x)=>s+(+x.amount||0),0);g.paid=g.items.reduce((s,x)=>s+(+x.initialPaid||0)+(x.payments||[]).reduce((a,p)=>a+(+p.amount||0),0),0);g.due=Math.max(0,g.total-g.paid);g.latest=Math.max(...g.items.map(x=>x.created||0));return g}).sort((a,b)=>b.latest-a.latest)}
-function renderList(){let q=(document.getElementById('search')?.value||'').toLowerCase();let list=ledgerGroups().filter(g=>g.name.toLowerCase().includes(q));let root=document.getElementById('list');if(!list.length){root.innerHTML='<div class="empty">अभी कोई हिसाब नहीं।<br>ऊपर “नया हिसाब” दबाकर शुरुआत करें।</div>';return;}root.innerHTML=list.map(g=>{let label=tab==='personal'?(g.direction==='owes'?'मुझे लेना है':'मुझे देना है'):tab==='supplier'?'बाकी देना है':'बाकी लेना है';let encoded=encodeURIComponent(g.key);return `<div class="entry"><div class="entrytop"><div><div class="entryname">${esc(g.name)}</div><div class="meta">कुल बिल/लेन-देन: ${g.items.length} · कुल रकम ₹${fmt(g.total)}</div></div><div style="text-align:right"><div class="balance ${g.due===0?'positive':''}">₹${fmt(g.due)}</div><div class="meta">${label}</div></div></div><div class="row"><button class="smallbtn" onclick="ledgerPayment('${encoded}')">+ जमा / पेमेंट</button><button class="smallbtn gray" onclick="ledgerDetail('${encoded}')">पूरा खाता / हिस्ट्री</button>${tab!=='personal'?`<button class="smallbtn gray" onclick="addBillFor('${encoded}')">+ नया बिल</button>`:''}<button class="smallbtn gray" title="एंट्री एडिट करें" aria-label="एंट्री एडिट करें" onclick="chooseEntryAction('${encoded}','edit')" style="min-width:42px;padding:9px">✏️</button><button class="smallbtn gray" title="एंट्री डिलीट करें" aria-label="एंट्री डिलीट करें" onclick="chooseEntryAction('${encoded}','delete')" style="min-width:42px;padding:9px;background:#fee2e2;color:#b91c1c;border:1px solid #fecaca">🗑️</button></div></div>`}).join('')}
-function chooseEntryAction(encoded,action){let key=decodeURIComponent(encoded),g=ledgerGroups().find(v=>v.key===key);if(!g)return;let rows=g.items.map((x,i)=>`<div class="hist" style="display:flex;align-items:center;justify-content:space-between;gap:10px"><div style="min-width:0"><strong>${tab==='supplier'?'बिल':tab==='shop'?'बिक्री':'हिसाब'} ${i+1} · ₹${fmt(x.amount)}</strong><div class="meta">${fmtDate(x.date)}${x.note?' · '+esc(x.note):''}</div></div><button class="smallbtn gray" onclick="${action==='edit'?'editEntry':'deleteSelectedEntry'}('${encodeURIComponent(x.id)}')" style="white-space:nowrap">${action==='edit'?'चुनें':'🗑️ हटाएँ'}</button></div>`).join('');showModal(`<h3>${action==='edit'?'✏️ कौन-सा हिसाब एडिट करना है?':'🗑️ कौन-सा हिसाब डिलीट करना है?'}</h3><p class="meta">${esc(g.name)} — कुल ${g.items.length} एंट्री</p>${rows}<button class="smallbtn gray" onclick="closeModal()">वापस</button>`)}
-function editEntry(encodedId){let id=decodeURIComponent(encodedId),x=data[tab].find(v=>v.id===id);if(!x)return;let direction=tab==='personal'?`<div class="field"><label>हिसाब किस प्रकार का?</label><select id="editDirection"><option value="owes" ${x.direction==='owes'?'selected':''}>मुझे पैसे लेने हैं</option><option value="owed" ${x.direction==='owed'?'selected':''}>मुझे पैसे देने हैं</option></select></div>`:'';showModal(`<h3>हिसाब एडिट करें</h3><div class="field"><label>नाम</label><input id="editName" value="${esc(x.name)}"></div>${direction}<div class="field"><label>रकम (₹)</label><input id="editAmount" type="number" min="1" value="${+x.amount||0}"></div><div class="field"><label>तारीख</label><input id="editDate" type="date" value="${esc(x.date||today())}"></div><div class="field"><label>नोट</label><textarea id="editNote">${esc(x.note||'')}</textarea></div><p class="meta">पहले से दर्ज पेमेंट सुरक्षित रहेंगी।</p><button class="submit" onclick="saveEditedEntry('${encodeURIComponent(id)}')">बदलाव सेव करें</button>`)}
-function saveEditedEntry(encodedId){let id=decodeURIComponent(encodedId),x=data[tab].find(v=>v.id===id);if(!x)return;let amount=+document.getElementById('editAmount').value,paid=(+x.initialPaid||0)+(x.payments||[]).reduce((s,p)=>s+(+p.amount||0),0),name=document.getElementById('editName').value.trim();if(!name||amount<=0){alert('नाम और सही रकम जरूरी है');return}if(amount<paid){alert('रकम पहले से जमा ₹'+fmt(paid)+' से कम नहीं हो सकती');return}x.name=name;x.amount=amount;x.date=document.getElementById('editDate').value||x.date;x.note=document.getElementById('editNote').value.trim();if(tab==='personal')x.direction=document.getElementById('editDirection').value;closeModal();save()}
-function deleteSelectedEntry(encodedId){let id=decodeURIComponent(encodedId),x=data[tab].find(v=>v.id===id);if(!x)return;let paid=(+x.initialPaid||0)+(x.payments||[]).reduce((s,p)=>s+(+p.amount||0),0);if(!confirm(`क्या ${x.name} की ₹${fmt(x.amount)} वाली यह एंट्री डिलीट करें? इससे जुड़ी ₹${fmt(paid)} की पेमेंट हिस्ट्री भी हटेगी। यह वापस नहीं आएगा।`))return;data[tab]=data[tab].filter(v=>v.id!==id);closeModal();save()}
+function renderList(){let q=(document.getElementById('search')?.value||'').toLowerCase();let list=ledgerGroups().filter(g=>g.name.toLowerCase().includes(q));let root=document.getElementById('list');if(!list.length){root.innerHTML='<div class="empty">अभी कोई हिसाब नहीं।<br>ऊपर “नया हिसाब” दबाकर शुरुआत करें।</div>';return;}root.innerHTML=list.map(g=>{let label=tab==='personal'?(g.direction==='owes'?'मुझे लेना है':'मुझे देना है'):tab==='supplier'?'बाकी देना है':'बाकी लेना है';let encoded=encodeURIComponent(g.key);return `<div class="entry"><div class="entrytop"><div><div class="entryname">${esc(g.name)}</div><div class="meta">कुल बिल/लेन-देन: ${g.items.length} · कुल रकम ₹${fmt(g.total)}</div></div><div style="text-align:right"><div class="balance ${g.due===0?'positive':''}">₹${fmt(g.due)}</div><div class="meta">${label}</div></div></div><div class="row"><button class="smallbtn" onclick="ledgerPayment('${encoded}')">+ जमा / पेमेंट</button><button class="smallbtn gray" onclick="ledgerDetail('${encoded}')">पूरा खाता / हिस्ट्री</button>${tab!=='personal'?`<button class="smallbtn gray" onclick="addBillFor('${encoded}')">+ नया बिल</button>`:''}</div></div>`}).join('')}
 function addBillFor(encoded){let g=ledgerGroups().find(v=>v.key===decodeURIComponent(encoded));if(!g)return;openAdd(g.name)}
 function openAdd(existingName=''){pendingPhoto='';let form=tab==='personal'?`<div class="field"><label>हिसाब किस प्रकार का?</label><select id="direction"><option value="owes">मुझे पैसे लेने हैं (मैंने दिए)</option><option value="owed">मुझे पैसे देने हैं (मैंने लिए)</option></select></div>`:'';let more=tab==='supplier'?`<div class="two"><div class="field"><label>Bill Book नंबर (Optional)</label><input id="billbook"></div><div class="field"><label>Invoice नंबर (Optional)</label><input id="invoice"></div></div>`:tab==='shop'?`<div class="two"><div class="field"><label>Bill Book नंबर (Optional)</label><input id="billbook"></div><div class="field"><label>Invoice नंबर (Optional)</label><input id="invoice"></div></div><label class="filelabel">📷 बिल फोटो चुनें<input type="file" accept="image/*" capture="environment" id="photoInput" style="display:none" onchange="photoSelected(this)"></label><div id="photoStatus" class="meta"></div>`:'';showModal(`<h3>${tab==='supplier'?'नया व्यापारी बिल':tab==='shop'?'नई दुकान बिक्री':'नया Personal हिसाब'}</h3>${form}<div class="field"><label>${tab==='supplier'?'कंपनी / व्यापारी का नाम':'व्यक्ति का नाम'}</label><input id="name" placeholder="नाम" value="${esc(existingName)}" ${existingName?'readonly':''}></div><div class="two"><div class="field"><label>${tab==='supplier'?'माल का बिल':tab==='shop'?'सामान की रकम':'कुल रकम'} (₹)</label><input id="amount" type="number" min="0" placeholder="0"></div><div class="field"><label>एडवांस / शुरू में जमा (₹)</label><input id="initialPaid" type="number" min="0" placeholder="0"></div></div><div class="field"><label>तारीख</label><input id="date" type="date" value="${today()}"></div><div class="field"><label>नोट</label><textarea id="note" placeholder="जैसे: लाइट का सामान"></textarea></div>${more}<button class="submit" onclick="saveEntry()">हिसाब सेव करें</button>`)}
 function saveEntry(){let name=document.getElementById('name').value.trim(),amount=+document.getElementById('amount').value,initialPaid=+document.getElementById('initialPaid').value||0;if(!name||!amount||amount<=0){alert('नाम और सही रकम जरूरी है');return}if(initialPaid>amount){alert('एडवांस रकम बिल से ज्यादा नहीं हो सकती');return}let x={id:crypto.randomUUID(),name,amount,initialPaid,date:document.getElementById('date').value||today(),note:document.getElementById('note').value.trim(),created:Date.now(),payments:[],direction:tab==='personal'?document.getElementById('direction').value:'',billbook:document.getElementById('billbook')?.value.trim()||'',invoice:document.getElementById('invoice')?.value.trim()||'',photo:pendingPhoto};data[tab].push(x);closeModal();save()}
@@ -343,7 +360,7 @@ function openReports(){showModal(`<h3>रिपोर्ट / PDF</h3><div class
 function reportPrint(){let t=document.getElementById('reporttab').value,from=document.getElementById('from').value,to=document.getElementById('to').value;let arr=data[t].filter(x=>x.date>=from&&x.date<=to);let rows=arr.map(x=>{let p=(x.payments||[]).reduce((s,v)=>s+v.amount,0)+(x.initialPaid||0);return `<tr><td>${fmtDate(x.date)}</td><td>${esc(x.name)}</td><td>${esc(x.note||'')}</td><td>${x.amount}</td><td>${p}</td><td>${x.amount-p}</td></tr>`}).join('');let html=`<html><head><title>Hisab Kitab Report</title><style>body{font-family:Arial;padding:20px}table{width:100%;border-collapse:collapse}td,th{border:1px solid #aaa;padding:8px;text-align:left}</style></head><body><h2>Hisab Kitab — ${names[t]}</h2><p>${from} से ${to}</p><table><thead><tr><th>तारीख</th><th>नाम</th><th>नोट</th><th>कुल</th><th>जमा</th><th>बाकी</th></tr></thead><tbody>${rows}</tbody></table><p>कुल रिकॉर्ड: ${arr.length}</p></body></html>`;let w=window.open('','_blank');w.document.write(html);w.document.close();w.focus();setTimeout(()=>w.print(),350);closeModal()}
 function backupData(){let payload={app:'Hisab Kitab',version:1,userId,data,exportedAt:new Date().toISOString()};let blob=new Blob([JSON.stringify(payload,null,2)],{type:'application/json'});let a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='hisab-kitab-backup-'+userId+'.json';a.click();URL.revokeObjectURL(a.href);toast('Backup डाउनलोड शुरू हुआ')}
 function restorePicker(){let inp=document.createElement('input');inp.type='file';inp.accept='.json,application/json';inp.onchange=()=>{let f=inp.files[0];if(!f)return;let r=new FileReader();r.onload=()=>{try{let p=JSON.parse(r.result);if(p.app!=='Hisab Kitab'||!p.data)throw Error();if(p.userId!==userId&&!confirm('यह Backup दूसरे User ID का है। फिर भी Restore करें?'))return;data=p.data;save();toast('Backup Restore हो गया')}catch(e){alert('Backup फाइल सही नहीं है')}};r.readAsText(f)};inp.click()}
-function openSettings(){showModal(`<h3>Settings</h3><div class="field"><label>आपका नाम (शीर्षक पर दिखेगा)</label><input id="ownerNameEdit" value="${esc(ownerName)}"></div><button class="smallbtn" onclick="saveOwnerName()">नाम सेव करें</button><div class="detailline"><span>Firebase User ID</span><b>${esc(userId||'')}</b></div><p class="fineprint">आपका हिसाब Firebase Cloud में सेव है और इसी Gmail से दूसरे मोबाइल में भी Sync होगा। Password बदलने के लिए Login स्क्रीन पर Forgot Password चुनें।</p><button class="smallbtn" onclick="showForgotPin()">इस मोबाइल का PIN बदलें</button><button class="smallbtn red" onclick="logoutLocal()">Logout करें</button>`)}
+function openSettings(){showModal(`<h3>Settings</h3><div class="field"><label>आपका नाम (शीर्षक पर दिखेगा)</label><input id="ownerNameEdit" value="${esc(ownerName)}"></div><button class="smallbtn" onclick="saveOwnerName()">नाम सेव करें</button><div class="detailline"><span>Firebase User ID</span><b>${esc(userId||'')}</b></div><p class="fineprint">आपका हिसाब Firebase Cloud में सेव है और इसी Gmail से दूसरे मोबाइल में भी Sync होगा। Password बदलने के लिए Login स्क्रीन पर Forgot Password चुनें।</p><button class="smallbtn" onclick="forgotSharedPin()">सभी मोबाइल का PIN बदलें</button><button class="smallbtn red" onclick="logoutLocal()">Logout करें</button>`)}
 async function saveOwnerName(){let nm=document.getElementById('ownerNameEdit').value.trim();if(!nm){alert('नाम खाली नहीं हो सकता');return;}ownerName=nm;localStorage.setItem('hk_owner_name',nm);try{if(auth.currentUser)await auth.currentUser.updateProfile({displayName:nm});await userDoc().set({ownerName:nm,updatedAt:firebase.firestore.FieldValue.serverTimestamp()},{merge:true});}catch(e){toast('नाम मोबाइल में बदला, Cloud अपडेट नहीं हुआ');}closeModal();render();toast('नाम अपडेट हो गया ✓')}
 async function logoutLocal(){if(confirm('Logout करें? Cloud में सेव डेटा सुरक्षित रहेगा।')){stopCloudSync();authActionInProgress=true;try{await auth.signOut()}catch(e){}userId=null;ownerName='';data=emptyData();activatingUid='';pinGateUid='';appLoadedUid='';pinVerified=false;authActionInProgress=false;showWelcome()}}
 function showModal(s){document.getElementById('modal').innerHTML=s;document.getElementById('modalwrap').classList.add('show')}function closeModal(){document.getElementById('modalwrap').classList.remove('show')}function toast(s){let e=document.getElementById('toast');e.textContent=s;e.classList.add('show');setTimeout(()=>e.classList.remove('show'),2300)}function today(){return new Date().toISOString().slice(0,10)}function fmt(n){return (Number(n)||0).toLocaleString('en-IN')}function fmtDate(s){if(!s)return '';let [y,m,d]=s.split('-');return `${d}/${m}/${y}`}function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
